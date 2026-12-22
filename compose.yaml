@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    init: true # stops quickly on "make down"
+    environment:
+      HOST: 0.0.0.0 # accept connections from outside the container
+    ports:
+      - "127.0.0.1:3000:3000" # reachable only from this computer
+    volumes:
+      - data:/app/data # keeps users and passkeys after a restart
+
+volumes:
+  data:
