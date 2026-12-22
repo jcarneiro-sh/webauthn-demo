@@ -27,6 +27,7 @@ npm start
 - `src/store.ts`: saves users and public keys
 - `src/log.ts`: prints each step in the terminal
 - `web/client.ts`: step 2 and the calls to the server
+- `web/scene.ts`: moves the animation
 
 Libraries: [SimpleWebAuthn](https://simplewebauthn.dev) and Express.
 

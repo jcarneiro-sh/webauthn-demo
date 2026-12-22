@@ -1,34 +1,59 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+import { hideKeys, send, show, showKey } from "./scene.ts";
 
 // ---------- Registration: create a passkey ----------
 
 async function register() {
-  const log = newLog("register-log");
   const username = document.querySelector<HTMLInputElement>("#username")!.value;
 
+  show("idle", "The server sends a challenge: a random value, used only once.");
   const options = await post("/register/options", { username });
-  log("1. Server sends the options", options);
+  await send("challenge", "device");
+  addStep("1. Server sends the options", options);
 
+  show("asking", "Your device asks for Face ID, fingerprint or PIN, then creates the two keys.");
   const answer = await startRegistration({ optionsJSON: options });
-  log("2. Device creates the key pair and returns the public key", answer);
+  showKey("device");
+  addStep("2. Device creates the keys", answer);
 
+  show("checking", "Only the public key goes to the server, which checks the answer.");
+  await send("public key", "server");
   const result = await post("/register/verify", answer);
-  log("3. Server checks the answer and saves the public key", result);
+  showKey("server");
+  addStep("3. Server checks the answer and saves the public key", result, [
+    "The challenge is the one it just sent, so an old answer can't be reused",
+    "The origin and domain are this site, so a fake site can't be used",
+    "You were verified by Face ID, fingerprint or PIN",
+  ]);
+
+  show("success", `Passkey created. You are signed in as ${result.username}.`);
 }
 
 // ---------- Authentication: sign in with a passkey ----------
 
 async function login() {
-  const log = newLog("login-log");
-
+  show("idle", "The server sends a new challenge. It doesn't know who you are yet.");
   const options = await post("/login/options");
-  log("1. Server sends a challenge", options);
+  await send("challenge", "device");
+  addStep("1. Server sends a challenge", options);
 
+  show("asking", "Your device asks for Face ID, fingerprint or PIN, then signs the challenge with the private key.");
   const answer = await startAuthentication({ optionsJSON: options });
-  log("2. Device signs the challenge with the private key", answer);
+  showKey("device");
+  addStep("2. Device signs the challenge", answer);
 
+  show("checking", "Only the signature goes to the server, which checks it with the public key.");
+  await send("signature", "server");
   const result = await post("/login/verify", answer);
-  log("3. Server checks the signature and signs you in", result);
+  showKey("server");
+  addStep("3. Server checks the signature and signs you in", result, [
+    "The challenge, origin, domain and user verification, as in registration",
+    "The passkey is one it saved before",
+    "The signature matches the saved public key",
+    "The counter went up, if the device uses one. If not, the passkey may be a copy",
+  ]);
+
+  show("success", `Signature is valid. You are signed in as ${result.username}.`);
 }
 
 // ---------- Helpers ----------
@@ -44,33 +69,55 @@ async function post(url: string, body: object = {}) {
   return data;
 }
 
-/** Clears a log on the page and returns a function that adds a step to it. */
-function newLog(id: string) {
-  const container = document.getElementById(id)!;
-  container.replaceChildren();
+const steps = document.querySelector("#steps")!;
 
-  return (title: string, data: unknown) => {
-    const heading = document.createElement("h3");
-    heading.textContent = title;
-    const content = document.createElement("pre");
-    content.textContent = JSON.stringify(data, null, 2);
-    container.append(heading, content);
-  };
+/** Adds a step below the scene, with its real data and the checks the server made. */
+function addStep(title: string, data: unknown, checks: string[] = []) {
+  const step = document.createElement("li");
+  step.innerHTML = `<h2></h2><ul></ul><details><summary>See the data</summary><pre></pre></details>`;
+  step.querySelector("h2")!.textContent = title;
+  step.querySelector("pre")!.textContent = JSON.stringify(data, null, 2);
+
+  for (const check of checks) {
+    const item = document.createElement("li");
+    item.textContent = check;
+    step.querySelector("ul")!.append(item);
+  }
+  steps.append(step);
 }
 
-/** Runs a ceremony when the button is clicked and shows the error if it fails. */
-function onClick(buttonId: string, errorId: string, ceremony: () => Promise<void>) {
-  const errorText = document.getElementById(errorId)!;
+/** Runs a ceremony when its form is submitted, and shows the error if it fails. */
+function onSubmit(formId: string, ceremony: () => Promise<void>) {
+  document.getElementById(formId)!.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const buttons = document.querySelectorAll<HTMLButtonElement>("form button");
 
-  document.getElementById(buttonId)!.addEventListener("click", async () => {
-    errorText.textContent = "";
+    buttons.forEach((button) => (button.disabled = true));
+    steps.replaceChildren();
+    hideKeys();
     try {
       await ceremony();
     } catch (error) {
-      errorText.textContent = (error as Error).message;
+      show("error", (error as Error).message);
     }
+    buttons.forEach((button) => (button.disabled = false));
   });
 }
 
-onClick("register", "register-error", register);
-onClick("login", "login-error", login);
+/** Lets you turn dark mode off, and remembers the choice. */
+function setUpThemeButton() {
+  const page = document.documentElement;
+  const button = document.querySelector("#theme")!;
+
+  const apply = (light: boolean) => {
+    page.classList.toggle("light", light);
+    button.textContent = `Dark mode: ${light ? "off" : "auto"}`;
+    localStorage.setItem("light", String(light));
+  };
+  apply(localStorage.getItem("light") === "true");
+  button.addEventListener("click", () => apply(!page.classList.contains("light")));
+}
+
+onSubmit("register", register);
+onSubmit("login", login);
+setUpThemeButton();

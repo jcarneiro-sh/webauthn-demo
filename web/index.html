@@ -5,42 +5,63 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Passkey demo</title>
   <link rel="icon" href="data:,">
-  <style>
-    :root { color-scheme: light dark; }
-    body { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; font: 16px/1.5 system-ui, sans-serif; }
-    h2 { margin-top: 40px; }
-    h3 { margin: 20px 0 4px; font-size: 16px; }
-    input, button { font: inherit; padding: 8px 14px; }
-    pre { margin: 0; padding: 12px; overflow-x: auto; border: 1px solid; border-radius: 6px; font-size: 13px; }
-    .error { color: light-dark(#c5221f, #f28b82); }
-  </style>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <h1>Passkey demo</h1>
-  <p>The device keeps a private key. The server only keeps the public key.</p>
+  <header>
+    <h1>How a passkey works</h1>
+    <button id="theme" class="quiet">Dark mode: auto</button>
+  </header>
+  <p class="intro">A passkey is two keys. The <b class="private">private key</b> never leaves your device. The <b class="public">public key</b> goes to the server.</p>
 
-  <h2>Registration: create a passkey</h2>
-  <p>The server checks that:</p>
-  <ul>
-    <li><b>Challenge</b> is the one it just sent, so an old answer can't be reused.</li>
-    <li><b>Origin and domain</b> are this site, so a fake site can't be used.</li>
-    <li><b>User verification</b> happened: Face ID, fingerprint or PIN.</li>
-  </ul>
-  <input id="username" aria-label="Username" placeholder="Username">
-  <button id="register">Create passkey</button>
-  <p id="register-error" class="error" role="alert"></p>
-  <div id="register-log"></div>
+  <!-- The animated scene. client.ts moves it, style.css draws each state. -->
+  <section id="scene" data-state="idle" aria-label="Your device and the server">
+    <div class="place" id="device">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="17" y="5" width="30" height="54" rx="6" />
+        <path d="M28 11h8" />
+        <g class="fingerprint">
+          <path d="M24 35a8 8 0 0 1 16 0v3" />
+          <path d="M28 43v-8a4 4 0 0 1 8 0v7" />
+          <path d="M32 35v11" />
+        </g>
+      </svg>
+      <strong>Your device</strong>
+      <span class="key private">private key</span>
+    </div>
 
-  <h2>Authentication: sign in</h2>
-  <p>The server makes the same checks, and also that:</p>
-  <ul>
-    <li><b>Passkey</b> is one it saved before.</li>
-    <li><b>Signature</b> matches the saved public key, so the device has the private key.</li>
-    <li><b>Counter</b> went up, if the device uses one. If not, the passkey may be a copy.</li>
-  </ul>
-  <button id="login">Sign in with passkey</button>
-  <p id="login-error" class="error" role="alert"></p>
-  <div id="login-log"></div>
+    <div id="track"><span id="packet"></span></div>
+
+    <div class="place" id="server">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="9" y="10" width="46" height="19" rx="4" />
+        <rect x="9" y="35" width="46" height="19" rx="4" />
+        <path d="M31 19.5h15M31 44.5h15" />
+        <circle class="light" cx="18" cy="19.5" r="2" />
+        <circle class="light" cx="18" cy="44.5" r="2" />
+      </svg>
+      <strong>Server</strong>
+      <span class="key public">public key</span>
+    </div>
+
+    <p id="caption" role="status">Create a passkey to see it move.</p>
+  </section>
+
+  <div class="actions">
+    <form id="register">
+      <h2>Registration</h2>
+      <p>Create a passkey and give the server its public key.</p>
+      <input id="username" aria-label="Username" placeholder="Username" autocomplete="off" required>
+      <button>Create passkey</button>
+    </form>
+    <form id="login">
+      <h2>Authentication</h2>
+      <p>Prove you have the private key, without sending it.</p>
+      <button>Sign in with passkey</button>
+    </form>
+  </div>
+
+  <ol id="steps"></ol>
 
   <script type="module" src="/client.js"></script>
 </body>
